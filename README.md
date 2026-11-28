@@ -1,0 +1,54 @@
+# AegisAI-SOC — Multi-Agent Zero-Trust Security Operations Center
+
+**AegisAI-SOC** is an Agentic AI Zero-Trust Security Operations Center (evolved from [QannasAI / Cyberthorn-26](https://github.com/siddhimishra20/Cyberthorn-26)). It replaces static rule-based alerting with a **LangGraph multi-agent system** powered by **Groq (Llama 3.3 70B)**, **TF-IDF RAG** over MITRE ATT&CK and NIST Zero-Trust playbooks, **5 functional tools**, **dynamic planning & adaptation**, and **Human-in-the-Loop (HITL)** governance—running in a **standalone simulator** with no Docker required.
+
+---
+
+## Architecture
+
+1. **Triage & Planner Agent (`agent/graph.py`)**: Parses natural-language operator requests, detects ambiguous/incomplete commands to ask follow-up questions, and generates a 5-step dynamic plan.
+2. **Threat Intel & Forensics Agent (`agent/graph.py`)**: Invokes `query_network_telemetry`, `rag_search_playbooks`, and `calculate_composite_risk` to correlate ML anomaly scores with cited MITRE/NIST playbooks and detect conflicting signals.
+3. **Response & Compliance Agent (`agent/graph.py`)**: Enforces NIST Zero-Trust policies, pauses for **Human-in-the-Loop (HITL)** approval on high-impact firewall mutations (`block`/`unblock`) or signal conflicts, adapts if the PEP firewall tool fails, and generates Markdown incident reports.
+4. **RAG Knowledge Base (`kb/` & `agent/rag.py`)**: Indexed MITRE ATT&CK playbooks, NIST SP 800-207/800-61 policies, and network baseline docs with `[source#section]` citations.
+5. **Standalone Simulator (`agent/simulator.py`)**: Simulates 9 MITRE ATT&CK, conflicting-signal, and benign scenarios + virtual PEP `nftables` + SQLite `TrustStore` + simulated PEP failure mode.
+6. **Dashboard (`dashboard/backend/` & `dashboard/frontend/`)**: FastAPI backend + React/Vite UI with live WebSocket trace, topology graph, multi-agent copilot chat, dynamic plan tracker, and HITL approval controls.
+
+---
+
+## Quick Start
+
+### 1. Environment Setup
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Add your GROQ_API_KEY to .env
+```
+
+### 2. Run the Evaluation Suite
+```bash
+.venv/bin/pytest -v
+```
+
+### 3. Start the Backend API (Terminal 1)
+```bash
+.venv/bin/uvicorn dashboard.backend.main:app --port 8001 --reload
+```
+
+### 4. Start the React Frontend (Terminal 2)
+```bash
+cd dashboard/frontend
+npm install
+npm run dev
+```
+Open `http://localhost:5173` in your browser.
+
+---
+
+## Reproducing Key Demo Scenarios
+1. **Ambiguous Input**: Click `Ask: "block it"` → Triage Agent asks for target IP/node and containment preference.
+2. **Full Multi-Agent + RAG + HITL**: Click `+ Port Scan (T1046)`, then click `Ask: "Investigate suspicious activity..."` → Inspect the 5-step plan, RAG citations, and click **Approve** or **Downgrade to Watch**.
+3. **Tool Failure Adaptation**: Toggle **Simulate PEP Failure: ON**, inject `+ Port Scan (T1046)`, investigate and click **Approve** → Response Agent catches the PEP error, re-plans to `watch`, and generates an escalation report in `reports/`.
+4. **Conflicting ML Signals**: Click `+ Conflicting ML Signal` and investigate `10.0.5.10` → Composite risk tool flags GNN/CNN conflict and enforces HITL review.
+
