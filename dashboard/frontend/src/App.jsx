@@ -113,8 +113,8 @@ export default function App() {
   const syncState = async () => {
     try {
       const [pepRes, trustRes] = await Promise.all([
-        fetch('http://localhost:8001/api/pep/rules').then((r) => r.json()),
-        fetch('http://localhost:8001/api/trust').then((r) => r.json()),
+        fetch('http://127.0.0.1:8001/api/pep/rules').then((r) => r.json()),
+        fetch('http://127.0.0.1:8001/api/trust').then((r) => r.json()),
       ]);
       setBlockedIps(pepRes.blocked_ips || []);
       setWatchedIps(pepRes.watched_ips || []);
@@ -125,7 +125,7 @@ export default function App() {
   };
 
   const resetSOC = async () => {
-    await fetch('http://localhost:8001/api/reset', { method: 'POST' });
+    await fetch('http://127.0.0.1:8001/api/reset', { method: 'POST' });
     await syncState();
     addLog({ type: 'observe', text: 'SOC reset to clean Zero-Trust baseline.' });
   };
@@ -134,7 +134,7 @@ export default function App() {
     syncState();
     let retry;
     const connect = () => {
-      const ws = new WebSocket('ws://localhost:8001/api/agent-stream');
+      const ws = new WebSocket('ws://127.0.0.1:8001/api/agent-stream');
       wsRef.current = ws;
 
       ws.onopen = () => {

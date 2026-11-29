@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const API = 'http://localhost:8001/api';
+const API = 'http://127.0.0.1:8001/api';
 
 const QUICK_SCENARIOS = [
   { key: 'port_scan', label: 'Port Scan (T1046)' },
@@ -60,6 +60,8 @@ export default function AgenticSOCPanel({ onStateSync }) {
   const [pepFailure, setPepFailure] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [demoIdx, setDemoIdx] = useState(0);
+  const [demoNote, setDemoNote] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
 
   const injectScenario = async (key) => {
     try {
@@ -92,12 +94,14 @@ export default function AgenticSOCPanel({ onStateSync }) {
     const text = (promptText ?? input).trim();
     if (!text || loading) return;
     setLoading(true);
+    setErrorMsg('');
     try {
       const res = await fetch(`${API}/agent/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, session_id: sessionId }),
       });
+      if (!res.ok) throw new Error(`Backend returned ${res.status}`);
       const data = await res.json();
       setSessionId(data.session_id);
       setResult(data);
@@ -105,6 +109,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
       if (onStateSync) onStateSync();
     } catch (e) {
       console.error(e);
+      setErrorMsg(`Request failed: ${e.message}`);
     } finally {
       setLoading(false);
     }
@@ -136,6 +141,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
 
   const runNextDemo = async () => {
     const step = DEMO_STEPS[demoIdx % DEMO_STEPS.length];
+    setDemoNote(`${step.title} — ${step.note}`);
     await step.run(sendPrompt, injectScenario);
     setDemoIdx((i) => (i + 1) % DEMO_STEPS.length);
   };
@@ -233,6 +239,16 @@ export default function AgenticSOCPanel({ onStateSync }) {
 
       {/* Scrollable Output Area */}
       <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.6rem', minHeight: 0, paddingRight: '0.2rem' }}>
+        {errorMsg && (
+          <div style={{ fontSize: '0.72rem', color: 'var(--red)', padding: '0.5rem', borderRadius: '6px', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.4)' }}>
+            {errorMsg}
+          </div>
+        )}
+        {demoNote && (
+          <div style={{ fontSize: '0.7rem', color: 'var(--green)', padding: '0.45rem 0.6rem', borderRadius: '6px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)' }}>
+            {demoNote}
+          </div>
+        )}
         {!result && (
           <div style={{ fontSize: '0.74rem', color: 'var(--text-2)', padding: '0.6rem', borderRadius: '6px', background: 'rgba(255,255,255,0.02)', border: '1px dashed var(--border)' }}>
             Click <strong>▶ Run Demo 1</strong> for a guided walkthrough, or inject a scenario above and ask the Multi-Agent Copilot to investigate.
