@@ -294,10 +294,10 @@ def response_compliance_agent(state: SOCAgentState) -> SOCAgentState:
 
     if needs_hitl:
         hitl_msg = (
-            f"Human-in-the-Loop Approval Required: Proposed `{action.upper()}` on `{subject_ip}` "
-            f"(MITRE: {mitre}, Composite Risk: {risk.get('composite_risk', 0.0)}).\n"
-            f"Justification: {reason}\n"
-            "Please Approve, Modify (e.g., downgrade to `watch`), or Reject."
+            f"Approval required to {action.upper()} {subject_ip} "
+            f"(MITRE {mitre}, Composite Risk {risk.get('composite_risk', 0.0)}).\n"
+            f"{reason}\n"
+            "Choose Approve, Downgrade to Watch, or Reject below."
         )
         return {
             **state,
@@ -399,15 +399,40 @@ def action_executor_agent(state: SOCAgentState) -> SOCAgentState:
         report_path = rep.get("report_path", "")
 
     summary = (
-        f"**Execution Complete** (`{action.upper()}` on `{ip}`)\n"
-        f"- **MITRE**: {mitre}\n"
-        f"- **Status**: {exec_res.get('status')}\n"
-        f"- **Citations**: {', '.join(citations) if citations else 'None'}\n"
+        f"Executed {action.upper()} on {ip} (MITRE: {mitre}, Status: {exec_res.get('status')})."
     )
-    if adapted_note:
-        summary += f"- **Adaptation**: {adapted_note}\n"
-    if report_path:
-        summary += f"- **Incident Report**: `{report_path}`\n"
+    llm = get_llm()
+    if llm:
+        try:
+            resp = llm.invoke(
+                [
+                    SystemMessage(
+                        content=(
+                            "You are AegisAI-SOC. Write a clean, plain-English 2-3 sentence executive summary "
+                            "of the completed security action for a SOC dashboard. Do NOT use markdown asterisks (**) "
+                            "or raw JSON. Mention the IP, action taken, MITRE technique if any, and any adaptation/report."
+                        )
+                    ),
+                    HumanMessage(
+                        content=json.dumps(
+                            {
+                                "ip": ip,
+                                "action": action,
+                                "mitre": mitre,
+                                "status": exec_res.get("status"),
+                                "adapted_note": adapted_note,
+                                "citations": citations,
+                                "report_path": report_path,
+                            }
+                        )
+                    ),
+                ]
+            )
+            summary = resp.content.strip()
+        except Exception:
+            pass
+    elif adapted_note:
+        summary += f" {adapted_note}"
 
     return {
         **state,

@@ -15,6 +15,43 @@ const QUICK_PROMPTS = [
   'block it',
 ];
 
+const DEMO_STEPS = [
+  {
+    title: 'Demo 1: Ambiguous Request (Requirement Understanding)',
+    note: 'Sends "block it" with no target — Triage Agent asks a clarifying follow-up question.',
+    run: async (sendPrompt) => {
+      await sendPrompt('block it');
+    },
+  },
+  {
+    title: 'Demo 2: Port Scan + RAG + HITL Gate',
+    note: 'Injects T1046 Port Scan on 10.0.1.10 and runs all 3 agents, pausing for your HITL decision.',
+    run: async (sendPrompt, injectScenario) => {
+      await injectScenario('port_scan');
+      await sendPrompt('Investigate suspicious activity on 10.0.1.10 and contain if high risk');
+    },
+  },
+  {
+    title: 'Demo 3: Conflicting ML Signals (GNN vs CNN)',
+    note: 'Injects high GNN (0.82) + low CNN (0.12) on victim-user and forces HITL conflict review.',
+    run: async (sendPrompt, injectScenario) => {
+      await injectScenario('conflicting_signal');
+      await sendPrompt('Check victim-user 10.0.5.10 for lateral movement');
+    },
+  },
+];
+
+function cleanText(text) {
+  if (!text) return '';
+  return text.replace(/\*\*/g, '').replace(/`/g, '');
+}
+
+const AGENT_COLORS = {
+  'Triage & Planner Agent': '#60a5fa',
+  'Threat Intel & Forensics Agent': '#c084fc',
+  'Response & Compliance Agent': '#34d399',
+};
+
 export default function AgenticSOCPanel({ onStateSync }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,6 +59,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
   const [result, setResult] = useState(null);
   const [pepFailure, setPepFailure] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [demoIdx, setDemoIdx] = useState(0);
 
   const injectScenario = async (key) => {
     try {
@@ -72,14 +110,18 @@ export default function AgenticSOCPanel({ onStateSync }) {
     }
   };
 
-  const submitHitl = async (decision) => {
+  const submitHitl = async (decision, overrideFeedback) => {
     if (!sessionId || loading) return;
     setLoading(true);
     try {
       const res = await fetch(`${API}/agent/hitl`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session_id: sessionId, decision, feedback }),
+        body: JSON.stringify({
+          session_id: sessionId,
+          decision,
+          feedback: overrideFeedback ?? feedback,
+        }),
       });
       const data = await res.json();
       setResult(data);
@@ -92,6 +134,12 @@ export default function AgenticSOCPanel({ onStateSync }) {
     }
   };
 
+  const runNextDemo = async () => {
+    const step = DEMO_STEPS[demoIdx % DEMO_STEPS.length];
+    await step.run(sendPrompt, injectScenario);
+    setDemoIdx((i) => (i + 1) % DEMO_STEPS.length);
+  };
+
   return (
     <div
       className="card"
@@ -99,29 +147,50 @@ export default function AgenticSOCPanel({ onStateSync }) {
         display: 'flex',
         flexDirection: 'column',
         gap: '0.6rem',
-        padding: '0.75rem',
+        padding: '0.8rem',
+        height: '100%',
         minHeight: 0,
         overflow: 'hidden',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-1)', letterSpacing: '0.02em' }}>
-          MULTI-AGENT SOC COPILOT (LangGraph + Groq + RAG)
+      {/* Header + Demo + Failure Toggle */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', flexShrink: 0 }}>
+        <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-1)', letterSpacing: '0.02em' }}>
+          MULTI-AGENT SOC COPILOT (LangGraph · Groq Llama 3.3 · RAG)
         </span>
-        <button
-          onClick={togglePepFailure}
-          style={{
-            fontSize: '0.65rem',
-            padding: '0.2rem 0.5rem',
-            borderRadius: '4px',
-            border: '1px solid var(--border)',
-            background: pepFailure ? 'rgba(239,68,68,0.2)' : 'transparent',
-            color: pepFailure ? 'var(--red)' : 'var(--text-2)',
-            cursor: 'pointer',
-          }}
-        >
-          {pepFailure ? 'PEP Failure: ON' : 'Simulate PEP Failure: OFF'}
-        </button>
+        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+          <button
+            onClick={runNextDemo}
+            disabled={loading}
+            title={DEMO_STEPS[demoIdx % DEMO_STEPS.length].note}
+            style={{
+              fontSize: '0.66rem',
+              fontWeight: 600,
+              padding: '0.24rem 0.55rem',
+              borderRadius: '4px',
+              border: '1px solid rgba(16,185,129,0.45)',
+              background: 'rgba(16,185,129,0.14)',
+              color: 'var(--green)',
+              cursor: 'pointer',
+            }}
+          >
+            ▶ Run {DEMO_STEPS[demoIdx % DEMO_STEPS.length].title.split(':')[0]}
+          </button>
+          <button
+            onClick={togglePepFailure}
+            style={{
+              fontSize: '0.65rem',
+              padding: '0.24rem 0.5rem',
+              borderRadius: '4px',
+              border: '1px solid var(--border)',
+              background: pepFailure ? 'rgba(239,68,68,0.2)' : 'transparent',
+              color: pepFailure ? 'var(--red)' : 'var(--text-2)',
+              cursor: 'pointer',
+            }}
+          >
+            {pepFailure ? 'PEP Failure: ON' : 'PEP Failure: OFF'}
+          </button>
+        </div>
       </div>
 
       {/* Quick Scenario Injection + Quick Prompts */}
@@ -132,7 +201,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
             onClick={() => injectScenario(sc.key)}
             style={{
               fontSize: '0.64rem',
-              padding: '0.2rem 0.45rem',
+              padding: '0.2rem 0.48rem',
               borderRadius: '4px',
               border: '1px solid rgba(59,130,246,0.35)',
               background: 'rgba(59,130,246,0.1)',
@@ -149,7 +218,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
             onClick={() => sendPrompt(q)}
             style={{
               fontSize: '0.64rem',
-              padding: '0.2rem 0.45rem',
+              padding: '0.2rem 0.48rem',
               borderRadius: '4px',
               border: '1px solid var(--border)',
               background: 'rgba(255,255,255,0.04)',
@@ -162,34 +231,54 @@ export default function AgenticSOCPanel({ onStateSync }) {
         ))}
       </div>
 
-      {/* Output: Plan, Trace, Citations, Response, HITL */}
-      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.5rem', minHeight: 0 }}>
+      {/* Scrollable Output Area */}
+      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.6rem', minHeight: 0, paddingRight: '0.2rem' }}>
         {!result && (
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-2)', padding: '0.5rem' }}>
-            Inject a scenario above (or ask a question below) to launch the 3-agent LangGraph investigation pipeline.
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-2)', padding: '0.6rem', borderRadius: '6px', background: 'rgba(255,255,255,0.02)', border: '1px dashed var(--border)' }}>
+            Click <strong>▶ Run Demo 1</strong> for a guided walkthrough, or inject a scenario above and ask the Multi-Agent Copilot to investigate.
           </div>
         )}
 
+        {/* Executive Summary Card */}
         {result?.final_response && (
           <div
             style={{
-              fontSize: '0.74rem',
-              lineHeight: 1.45,
-              padding: '0.55rem',
-              borderRadius: '6px',
+              padding: '0.65rem 0.75rem',
+              borderRadius: '8px',
               background: result.clarification_needed
                 ? 'rgba(245,158,11,0.12)'
                 : result.hitl_status === 'pending'
                 ? 'rgba(239,68,68,0.12)'
                 : 'rgba(16,185,129,0.1)',
               border: '1px solid var(--border)',
-              whiteSpace: 'pre-wrap',
             }}
           >
-            {result.final_response}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.3rem' }}>
+              <span style={{ fontSize: '0.66rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: result.clarification_needed ? 'var(--amber)' : result.hitl_status === 'pending' ? 'var(--red)' : 'var(--green)' }}>
+                {result.clarification_needed
+                  ? 'Clarification Needed'
+                  : result.hitl_status === 'pending'
+                  ? 'Human-in-the-Loop Approval Required'
+                  : 'Agentic Response'}
+              </span>
+              {result.proposed_action?.action && !result.clarification_needed && (
+                <span style={{ fontSize: '0.64rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '999px', background: 'rgba(255,255,255,0.08)', color: 'var(--text-1)' }}>
+                  {result.proposed_action.action.toUpperCase()} · {result.proposed_action.ip}
+                </span>
+              )}
+            </div>
+            <div style={{ fontSize: '0.76rem', lineHeight: 1.5, color: 'var(--text-1)', whiteSpace: 'pre-line' }}>
+              {cleanText(result.final_response)}
+            </div>
+            {result.report_path && (
+              <div style={{ marginTop: '0.35rem', fontSize: '0.66rem', color: 'var(--blue)' }}>
+                Incident Report saved: <code>{result.report_path}</code>
+              </div>
+            )}
           </div>
         )}
 
+        {/* HITL Controls */}
         {result?.hitl_required && result?.hitl_status === 'pending' && (
           <div
             style={{
@@ -197,8 +286,8 @@ export default function AgenticSOCPanel({ onStateSync }) {
               flexWrap: 'wrap',
               gap: '0.4rem',
               alignItems: 'center',
-              padding: '0.45rem',
-              borderRadius: '6px',
+              padding: '0.5rem',
+              borderRadius: '8px',
               border: '1px solid rgba(239,68,68,0.4)',
               background: 'rgba(239,68,68,0.08)',
             }}
@@ -212,32 +301,37 @@ export default function AgenticSOCPanel({ onStateSync }) {
                 flex: 1,
                 minWidth: '140px',
                 fontSize: '0.7rem',
-                padding: '0.3rem 0.45rem',
+                padding: '0.32rem 0.5rem',
                 borderRadius: '4px',
                 border: '1px solid var(--border)',
                 background: 'var(--bg-1)',
                 color: 'var(--text-1)',
               }}
             />
-            <button onClick={() => submitHitl('approved')} style={{ fontSize: '0.68rem', padding: '0.3rem 0.6rem', background: 'var(--red)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+            <button onClick={() => submitHitl('approved')} style={{ fontSize: '0.68rem', fontWeight: 600, padding: '0.32rem 0.65rem', background: 'var(--red)', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
               Approve
             </button>
-            <button onClick={() => { setFeedback('watch'); submitHitl('modified'); }} style={{ fontSize: '0.68rem', padding: '0.3rem 0.6rem', background: 'var(--amber)', color: '#000', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
+            <button onClick={() => submitHitl('modified', 'watch')} style={{ fontSize: '0.68rem', fontWeight: 600, padding: '0.32rem 0.65rem', background: 'var(--amber)', color: '#000', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
               Downgrade to Watch
             </button>
-            <button onClick={() => submitHitl('rejected')} style={{ fontSize: '0.68rem', padding: '0.3rem 0.6rem', background: 'transparent', color: 'var(--text-2)', border: '1px solid var(--border)', borderRadius: '4px', cursor: 'pointer' }}>
+            <button onClick={() => submitHitl('rejected')} style={{ fontSize: '0.68rem', padding: '0.32rem 0.65rem', background: 'transparent', color: 'var(--text-2)', border: '1px solid var(--border)', borderRadius: '4px', cursor: 'pointer' }}>
               Reject
             </button>
           </div>
         )}
 
+        {/* Dynamic Execution Plan */}
         {result?.plan?.length > 0 && (
-          <div style={{ fontSize: '0.68rem' }}>
-            <div style={{ fontWeight: 700, color: 'var(--text-2)', marginBottom: '0.2rem' }}>DYNAMIC EXECUTION PLAN</div>
+          <div style={{ padding: '0.5rem 0.6rem', borderRadius: '6px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
+            <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-2)', marginBottom: '0.3rem', letterSpacing: '0.04em' }}>
+              DYNAMIC EXECUTION PLAN
+            </div>
             {result.plan.map((p) => (
-              <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '0.15rem 0', borderBottom: '1px dashed rgba(255,255,255,0.06)' }}>
-                <span>{p.id}. {p.step} <em style={{ color: 'var(--text-2)' }}>({p.owner})</em></span>
-                <span style={{ fontWeight: 600, color: p.status === 'done' ? 'var(--green)' : p.status === 'adapted' ? 'var(--amber)' : 'var(--blue)' }}>
+              <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.69rem', padding: '0.2rem 0', borderBottom: '1px dashed rgba(255,255,255,0.06)' }}>
+                <span>
+                  {p.id}. {p.step} <span style={{ color: 'var(--text-2)', fontSize: '0.64rem' }}>({p.owner})</span>
+                </span>
+                <span style={{ fontSize: '0.62rem', fontWeight: 700, padding: '0.1rem 0.4rem', borderRadius: '4px', background: 'rgba(255,255,255,0.05)', color: p.status === 'done' ? 'var(--green)' : p.status === 'adapted' ? 'var(--amber)' : 'var(--blue)' }}>
                   {p.status.toUpperCase()}
                 </span>
               </div>
@@ -245,18 +339,41 @@ export default function AgenticSOCPanel({ onStateSync }) {
           </div>
         )}
 
+        {/* RAG Citations as Pills */}
         {result?.rag_citations?.length > 0 && (
-          <div style={{ fontSize: '0.66rem', color: 'var(--blue)' }}>
-            <strong>RAG Citations:</strong> {result.rag_citations.join(' · ')}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-2)' }}>RAG Sources:</span>
+            {result.rag_citations.map((c, idx) => (
+              <span
+                key={idx}
+                style={{
+                  fontSize: '0.63rem',
+                  padding: '0.15rem 0.45rem',
+                  borderRadius: '999px',
+                  background: 'rgba(59,130,246,0.12)',
+                  border: '1px solid rgba(59,130,246,0.3)',
+                  color: 'var(--blue)',
+                }}
+              >
+                {c.replace(/^\[|\]$/g, '')}
+              </span>
+            ))}
           </div>
         )}
 
+        {/* Agent Collaboration Trace */}
         {result?.agent_trace?.length > 0 && (
-          <div style={{ fontSize: '0.66rem' }}>
-            <div style={{ fontWeight: 700, color: 'var(--text-2)', marginBottom: '0.2rem' }}>AGENT COLLABORATION TRACE</div>
+          <div style={{ padding: '0.5rem 0.6rem', borderRadius: '6px', background: 'rgba(255,255,255,0.02)', border: '1px solid var(--border)' }}>
+            <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--text-2)', marginBottom: '0.3rem', letterSpacing: '0.04em' }}>
+              AGENT COLLABORATION TRACE
+            </div>
             {result.agent_trace.map((t, i) => (
-              <div key={i} style={{ marginBottom: '0.2rem', color: 'var(--text-2)' }}>
-                <strong style={{ color: 'var(--text-1)' }}>[{t.agent}]</strong> {t.action}: {t.detail}
+              <div key={i} style={{ fontSize: '0.67rem', marginBottom: '0.3rem', lineHeight: 1.4, color: 'var(--text-2)' }}>
+                <span style={{ fontWeight: 700, color: AGENT_COLORS[t.agent] || 'var(--text-1)' }}>{t.agent}</span>{' '}
+                <span style={{ fontSize: '0.61rem', padding: '0.05rem 0.3rem', borderRadius: '3px', background: 'rgba(255,255,255,0.06)', color: 'var(--text-1)' }}>
+                  {t.action}
+                </span>{' '}
+                <span>{t.detail}</span>
               </div>
             ))}
           </div>
@@ -279,7 +396,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
           style={{
             flex: 1,
             fontSize: '0.72rem',
-            padding: '0.4rem 0.6rem',
+            padding: '0.42rem 0.6rem',
             borderRadius: '6px',
             border: '1px solid var(--border)',
             background: 'var(--bg-1)',
@@ -292,7 +409,7 @@ export default function AgenticSOCPanel({ onStateSync }) {
           style={{
             fontSize: '0.72rem',
             fontWeight: 600,
-            padding: '0.4rem 0.8rem',
+            padding: '0.42rem 0.85rem',
             borderRadius: '6px',
             border: 'none',
             background: 'var(--blue)',
@@ -306,4 +423,3 @@ export default function AgenticSOCPanel({ onStateSync }) {
     </div>
   );
 }
-
