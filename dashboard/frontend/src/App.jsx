@@ -22,17 +22,30 @@ function Stat({ value, label, color }) {
 }
 
 function ResizeHandle({ direction = 'vertical', onDrag }) {
+  const [dragging, setDragging] = useState(false);
+
   const onMouseDown = (e) => {
     e.preventDefault();
-    const startPos = direction === 'vertical' ? e.clientX : e.clientY;
+    setDragging(true);
+    let lastPos = direction === 'vertical' ? e.clientX : e.clientY;
+    document.body.style.cursor = direction === 'vertical' ? 'col-resize' : 'row-resize';
+    document.body.style.userSelect = 'none';
+
     const onMove = (ev) => {
       const current = direction === 'vertical' ? ev.clientX : ev.clientY;
-      onDrag(current - startPos);
+      const delta = current - lastPos;
+      lastPos = current;
+      if (delta !== 0) onDrag(delta);
     };
+
     const onUp = () => {
+      setDragging(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
     };
+
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
@@ -40,24 +53,27 @@ function ResizeHandle({ direction = 'vertical', onDrag }) {
   return (
     <div
       onMouseDown={onMouseDown}
-      title="Drag to resize panels"
+      title="Drag to resize"
       style={{
         cursor: direction === 'vertical' ? 'col-resize' : 'row-resize',
-        width: direction === 'vertical' ? '8px' : '100%',
-        height: direction === 'vertical' ? '100%' : '8px',
+        width: direction === 'vertical' ? '10px' : '100%',
+        height: direction === 'vertical' ? '100%' : '10px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
         userSelect: 'none',
+        background: dragging ? 'rgba(59,130,246,0.18)' : 'transparent',
+        borderRadius: '4px',
+        transition: 'background 0.15s',
       }}
     >
       <div
         style={{
-          width: direction === 'vertical' ? '2px' : '40px',
-          height: direction === 'vertical' ? '40px' : '2px',
-          borderRadius: '2px',
-          background: 'rgba(255,255,255,0.18)',
+          width: direction === 'vertical' ? '3px' : '48px',
+          height: direction === 'vertical' ? '48px' : '3px',
+          borderRadius: '3px',
+          background: dragging ? 'var(--blue)' : 'rgba(255,255,255,0.22)',
         }}
       />
     </div>
@@ -75,8 +91,8 @@ export default function App() {
   const [eventCount, setEventCount] = useState(0);
   const wsRef = useRef(null);
 
-  // Adjustable panel sizes (percentage / px)
-  const [leftPct, setLeftPct] = useState(42);
+  // Adjustable panel sizes in pixels (1:1 smooth dragging)
+  const [leftWidth, setLeftWidth] = useState(480);
   const [rightWidth, setRightWidth] = useState(280);
   const [topoHeight, setTopoHeight] = useState(320);
   const containerRef = useRef(null);
@@ -195,13 +211,13 @@ export default function App() {
       {/* Main Resizable Workspace */}
       <div ref={containerRef} style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
         {/* Left Column: Topology + OODA Visualizer (with vertical resize handle) */}
-        <div style={{ width: `${leftPct}%`, minWidth: '300px', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-          <div style={{ height: `${topoHeight}px`, minHeight: '200px', overflow: 'auto', flexShrink: 0 }}>
+        <div style={{ width: `${leftWidth}px`, minWidth: '280px', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', flexShrink: 0 }}>
+          <div style={{ height: `${topoHeight}px`, minHeight: '160px', overflow: 'auto', flexShrink: 0 }}>
             <TopologyGraph blockedIps={blockedIps} watchedIps={watchedIps} activeAttack={null} />
           </div>
           <ResizeHandle
             direction="horizontal"
-            onDrag={(dy) => setTopoHeight((h) => Math.max(180, Math.min(520, h + dy * 0.08)))}
+            onDrag={(dy) => setTopoHeight((h) => Math.max(160, Math.min(560, h + dy)))}
           />
           <div style={{ flex: 1, minHeight: '140px', overflow: 'auto' }}>
             <AgentLoopVisualizer stage={stage} payload={payload} />
@@ -211,19 +227,22 @@ export default function App() {
         <ResizeHandle
           direction="vertical"
           onDrag={(dx) => {
-            const w = containerRef.current?.clientWidth || 1200;
-            setLeftPct((p) => Math.max(25, Math.min(60, p + (dx / w) * 8)));
+            const maxLeft = Math.max(360, (containerRef.current?.clientWidth || 1200) - rightWidth - 320);
+            setLeftWidth((w) => Math.max(280, Math.min(maxLeft, w + dx)));
           }}
         />
 
         {/* Center Column: Multi-Agent Copilot */}
-        <div style={{ flex: 1, minWidth: '320px', minHeight: 0, overflow: 'hidden' }}>
+        <div style={{ flex: 1, minWidth: '300px', minHeight: 0, overflow: 'hidden' }}>
           <AgenticSOCPanel onStateSync={syncState} />
         </div>
 
         <ResizeHandle
           direction="vertical"
-          onDrag={(dx) => setRightWidth((w) => Math.max(200, Math.min(460, w - dx * 0.08)))}
+          onDrag={(dx) => {
+            const maxRight = Math.max(260, (containerRef.current?.clientWidth || 1200) - leftWidth - 320);
+            setRightWidth((w) => Math.max(200, Math.min(maxRight, w - dx)));
+          }}
         />
 
         {/* Right Column: Live Event Log */}
