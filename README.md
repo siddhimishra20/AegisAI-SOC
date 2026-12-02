@@ -52,3 +52,19 @@ Open `http://localhost:5173` in your browser.
 3. **Tool Failure Adaptation**: Toggle **Simulate PEP Failure: ON**, inject `+ Port Scan (T1046)`, investigate and click **Approve** → Response Agent catches the PEP error, re-plans to `watch`, and generates an escalation report in `reports/`.
 4. **Conflicting ML Signals**: Click `+ Conflicting ML Signal` and investigate `10.0.5.10` → Composite risk tool flags GNN/CNN conflict and enforces HITL review.
 
+---
+
+## Screenshots
+
+### 1. Zero-Trust Baseline Dashboard
+![Zero-Trust Baseline Dashboard](docs/screenshots/01_baseline_dashboard.jpg)
+
+### 2. Port Scan (T1046) — RAG Citations & Human-in-the-Loop Gate
+![HITL Approval Gate](docs/screenshots/02_hitl_approval_gate.jpg)
+
+### 3. Post-Approval — PEP Isolation (`DENY_ALL`) & Dynamic Plan Completion
+![Attacker Isolated via PEP](docs/screenshots/03_attacker_isolated_pep.jpg)
+
+### 4. Conflicting ML Signals — Downgraded to `WATCHING` (70% Trust) & Agent Trace
+![Conflicting Signals Watch](docs/screenshots/04_conflicting_signals_watch.jpg)
+
