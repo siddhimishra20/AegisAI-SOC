@@ -17,23 +17,29 @@ const QUICK_PROMPTS = [
 
 const DEMO_STEPS = [
   {
-    title: 'Demo 1: Ambiguous Request (Requirement Understanding)',
-    note: 'Sends "block it" with no target — Triage Agent asks a clarifying follow-up question.',
+    id: 'demo1',
+    shortLabel: '1. Ambiguous Input',
+    title: 'Demo 1: Requirement Understanding (Ambiguous Input)',
+    note: 'Sent "block it" with no target — Expected behavior: Triage Agent pauses and asks you which node/IP to investigate.',
     run: async (sendPrompt) => {
       await sendPrompt('block it');
     },
   },
   {
+    id: 'demo2',
+    shortLabel: '2. Port Scan + HITL',
     title: 'Demo 2: Port Scan + RAG + HITL Gate',
-    note: 'Injects T1046 Port Scan on 10.0.1.10 and runs all 3 agents, pausing for your HITL decision.',
+    note: 'Injected T1046 Port Scan on 10.0.1.10 and ran all 3 agents — click Approve, Downgrade to Watch, or Reject below.',
     run: async (sendPrompt, injectScenario) => {
       await injectScenario('port_scan');
       await sendPrompt('Investigate suspicious activity on 10.0.1.10 and contain if high risk');
     },
   },
   {
+    id: 'demo3',
+    shortLabel: '3. Conflicting Signal',
     title: 'Demo 3: Conflicting ML Signals (GNN vs CNN)',
-    note: 'Injects high GNN (0.82) + low CNN (0.12) on victim-user and forces HITL conflict review.',
+    note: 'Injected high GNN (0.82) + low CNN (0.12) on victim-user — agent refuses to auto-block and requests HITL review.',
     run: async (sendPrompt, injectScenario) => {
       await injectScenario('conflicting_signal');
       await sendPrompt('Check victim-user 10.0.5.10 for lateral movement');
@@ -59,7 +65,6 @@ export default function AgenticSOCPanel({ onStateSync }) {
   const [result, setResult] = useState(null);
   const [pepFailure, setPepFailure] = useState(false);
   const [feedback, setFeedback] = useState('');
-  const [demoIdx, setDemoIdx] = useState(0);
   const [demoNote, setDemoNote] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -139,11 +144,9 @@ export default function AgenticSOCPanel({ onStateSync }) {
     }
   };
 
-  const runNextDemo = async () => {
-    const step = DEMO_STEPS[demoIdx % DEMO_STEPS.length];
+  const runDemo = async (step) => {
     setDemoNote(`${step.title} — ${step.note}`);
     await step.run(sendPrompt, injectScenario);
-    setDemoIdx((i) => (i + 1) % DEMO_STEPS.length);
   };
 
   return (
@@ -164,24 +167,27 @@ export default function AgenticSOCPanel({ onStateSync }) {
         <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-1)', letterSpacing: '0.02em' }}>
           MULTI-AGENT SOC COPILOT (LangGraph · Groq Llama 3.3 · RAG)
         </span>
-        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-          <button
-            onClick={runNextDemo}
-            disabled={loading}
-            title={DEMO_STEPS[demoIdx % DEMO_STEPS.length].note}
-            style={{
-              fontSize: '0.66rem',
-              fontWeight: 600,
-              padding: '0.24rem 0.55rem',
-              borderRadius: '4px',
-              border: '1px solid rgba(16,185,129,0.45)',
-              background: 'rgba(16,185,129,0.14)',
-              color: 'var(--green)',
-              cursor: 'pointer',
-            }}
-          >
-            ▶ Run {DEMO_STEPS[demoIdx % DEMO_STEPS.length].title.split(':')[0]}
-          </button>
+        <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {DEMO_STEPS.map((step) => (
+            <button
+              key={step.id}
+              onClick={() => runDemo(step)}
+              disabled={loading}
+              title={step.note}
+              style={{
+                fontSize: '0.64rem',
+                fontWeight: 600,
+                padding: '0.22rem 0.5rem',
+                borderRadius: '4px',
+                border: '1px solid rgba(16,185,129,0.45)',
+                background: 'rgba(16,185,129,0.14)',
+                color: 'var(--green)',
+                cursor: 'pointer',
+              }}
+            >
+              ▶ {step.shortLabel}
+            </button>
+          ))}
           <button
             onClick={togglePepFailure}
             style={{
