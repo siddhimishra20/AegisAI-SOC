@@ -58,7 +58,23 @@ Unlike a static chatbot or fixed `if/elif` script (such as the original QannasAI
 
 ---
 
-## 5. Evaluation Summary
+## 5. Screenshots & Execution Traces
+
+### 5.1 Zero-Trust Baseline Dashboard
+![Zero-Trust Baseline Dashboard](screenshots/01_baseline_dashboard.jpg)
+
+### 5.2 Port Scan (T1046) — RAG Citations & Human-in-the-Loop Gate
+![HITL Approval Gate](screenshots/02_hitl_approval_gate.jpg)
+
+### 5.3 Post-Approval — PEP Isolation (`DENY_ALL`) & Dynamic Plan Completion
+![Attacker Isolated via PEP](screenshots/03_attacker_isolated_pep.jpg)
+
+### 5.4 Conflicting ML Signals — Downgraded to `WATCHING` (70% Trust) & Agent Trace
+![Conflicting Signals Watch](screenshots/04_conflicting_signals_watch.jpg)
+
+---
+
+## 6. Evaluation Summary
 All 7 automated evaluation scenarios in `tests/test_agentic_scenarios.py` verify:
 1. **Incomplete Input**: `"block it"` triggers clarification instead of guessing an IP.
 2. **End-to-End Port Scan (T1046)**: 3 agents collaborate, cite `mitre_attack_playbooks.md`, pause for HITL, block `10.0.1.10`, and generate an incident report.
@@ -70,7 +86,7 @@ All 7 automated evaluation scenarios in `tests/test_agentic_scenarios.py` verify
 
 ---
 
-## 6. Limitations & Future Work
+## 7. Limitations & Future Work
 - **Limitations**: Uses a standalone telemetry simulator and TF-IDF lexical retrieval; production deployment would connect to live Wazuh/Suricata streams and dense vector embeddings.
 - **Future Work**: Re-enable Docker `nftables` PEP integration alongside the standalone simulator, and add multi-turn memory persistence across server restarts via SQLite LangGraph checkpointer.
 

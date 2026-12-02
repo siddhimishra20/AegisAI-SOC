@@ -31,3 +31,4 @@
 - Toggle **PEP Failure: OFF** → **PEP Failure: ON**.
 - Click **+ Port Scan (T1046)**, click `Ask: "Investigate suspicious activity..."`, then click **Approve**.
 - **What to point out**: `pep_firewall_control` fails with a simulated 503 error; the **Response & Compliance Agent** catches the error, marks step 5 `ADAPTED`, automatically re-plans to a fallback `watch` + escalation report, and logs `REPLAN_ON_TOOL_FAILURE`.
+
