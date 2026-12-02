@@ -157,7 +157,7 @@ export default function TopologyGraph({ blockedIps, watchedIps, activeAttack }) 
   useEffect(() => {
     const fetch_ = async () => {
       try {
-        const res = await fetch('http://127.0.0.1:8001/api/topology');
+        const res = await fetch('/api/topology');
         const data = await res.json();
         setNodes(data.nodes || []);
       } catch {}

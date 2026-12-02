@@ -6,6 +6,7 @@ import uuid
 from typing import Dict, List, Optional
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -198,3 +199,8 @@ async def agent_stream(ws: WebSocket):
     except WebSocketDisconnect:
         if ws in WS_CLIENTS:
             WS_CLIENTS.remove(ws)
+
+
+FRONTEND_DIST = os.path.join(ROOT_DIR, "dashboard", "frontend", "dist")
+if os.path.isdir(FRONTEND_DIST):
+    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
