@@ -146,16 +146,22 @@ export default function App() {
   const containerRef = useRef(null);
 
   const addLog = (entry) => {
-    setLogs((prev) =>
-      [
+    const now = Date.now();
+    setLogs((prev) => {
+      const recentDup = prev
+        .slice(-5)
+        .some((item) => item.type === entry.type && item.text === entry.text && now - item.rawTs < 3000);
+      if (recentDup) return prev;
+      return [
         ...prev,
         {
-          id: Date.now() + Math.random(),
+          id: now + Math.random(),
+          rawTs: now,
           time: new Date().toLocaleTimeString('en-GB', { hour12: false }),
           ...entry,
         },
-      ].slice(-150)
-    );
+      ].slice(-150);
+    });
   };
 
   const syncState = async () => {
@@ -181,20 +187,33 @@ export default function App() {
   useEffect(() => {
     syncState();
     let retry;
+    let disposed = false;
     const connect = () => {
+      if (disposed) return;
+      if (wsRef.current && wsRef.current.readyState <= WebSocket.OPEN) {
+        wsRef.current.close();
+      }
       const ws = new WebSocket('ws://127.0.0.1:8001/api/agent-stream');
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (disposed) {
+          ws.close();
+          return;
+        }
         setWsStatus('connected');
         addLog({ type: 'observe', text: 'Connected to AegisAI-SOC backend WebSocket.' });
       };
       ws.onclose = () => {
+        if (disposed) return;
         setWsStatus('disconnected');
         retry = setTimeout(connect, 3000);
       };
-      ws.onerror = () => setWsStatus('error');
+      ws.onerror = () => {
+        if (!disposed) setWsStatus('error');
+      };
       ws.onmessage = (e) => {
+        if (disposed) return;
         const { stage: s, data: d } = JSON.parse(e.data);
         setStage(s);
         setPayload(d);
@@ -209,6 +228,7 @@ export default function App() {
     };
     connect();
     return () => {
+      disposed = true;
       clearTimeout(retry);
       wsRef.current?.close();
     };
