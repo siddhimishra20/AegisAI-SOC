@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const API = 'http://127.0.0.1:8001/api';
 
@@ -15,38 +15,6 @@ const QUICK_PROMPTS = [
   'block it',
 ];
 
-const DEMO_STEPS = [
-  {
-    id: 'demo1',
-    shortLabel: '1. Ambiguous Input',
-    title: 'Demo 1: Requirement Understanding (Ambiguous Input)',
-    note: 'Sent "block it" with no target — Expected behavior: Triage Agent pauses and asks you which node/IP to investigate.',
-    run: async (sendPrompt) => {
-      await sendPrompt('block it');
-    },
-  },
-  {
-    id: 'demo2',
-    shortLabel: '2. Port Scan + HITL',
-    title: 'Demo 2: Port Scan + RAG + HITL Gate',
-    note: 'Injected T1046 Port Scan on 10.0.1.10 and ran all 3 agents — click Approve, Downgrade to Watch, or Reject below.',
-    run: async (sendPrompt, injectScenario) => {
-      await injectScenario('port_scan');
-      await sendPrompt('Investigate suspicious activity on 10.0.1.10 and contain if high risk');
-    },
-  },
-  {
-    id: 'demo3',
-    shortLabel: '3. Conflicting Signal',
-    title: 'Demo 3: Conflicting ML Signals (GNN vs CNN)',
-    note: 'Injected high GNN (0.82) + low CNN (0.12) on victim-user — agent refuses to auto-block and requests HITL review.',
-    run: async (sendPrompt, injectScenario) => {
-      await injectScenario('conflicting_signal');
-      await sendPrompt('Check victim-user 10.0.5.10 for lateral movement');
-    },
-  },
-];
-
 function cleanText(text) {
   if (!text) return '';
   return text.replace(/\*\*/g, '').replace(/`/g, '');
@@ -58,7 +26,7 @@ const AGENT_COLORS = {
   'Response & Compliance Agent': '#34d399',
 };
 
-export default function AgenticSOCPanel({ onStateSync }) {
+export default function AgenticSOCPanel({ onStateSync, externalDemo }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [sessionId, setSessionId] = useState(null);
@@ -144,10 +112,26 @@ export default function AgenticSOCPanel({ onStateSync }) {
     }
   };
 
-  const runDemo = async (step) => {
-    setDemoNote(`${step.title} — ${step.note}`);
-    await step.run(sendPrompt, injectScenario);
-  };
+  useEffect(() => {
+    if (!externalDemo?.nonce) return;
+    (async () => {
+      setDemoNote(`${externalDemo.title} — ${externalDemo.note}`);
+      if (typeof externalDemo.pepFailure === 'boolean') {
+        setPepFailure(externalDemo.pepFailure);
+        await fetch(`${API}/simulator/pep-failure`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: externalDemo.pepFailure }),
+        });
+      }
+      if (externalDemo.scenario) {
+        await injectScenario(externalDemo.scenario);
+      }
+      if (externalDemo.prompt) {
+        await sendPrompt(externalDemo.prompt);
+      }
+    })();
+  }, [externalDemo?.nonce]);
 
   return (
     <div
@@ -162,47 +146,25 @@ export default function AgenticSOCPanel({ onStateSync }) {
         overflow: 'hidden',
       }}
     >
-      {/* Header + Demo + Failure Toggle */}
+      {/* Header + Failure Toggle */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', flexShrink: 0 }}>
         <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-1)', letterSpacing: '0.02em' }}>
           MULTI-AGENT SOC COPILOT (LangGraph · Groq Llama 3.3 · RAG)
         </span>
-        <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          {DEMO_STEPS.map((step) => (
-            <button
-              key={step.id}
-              onClick={() => runDemo(step)}
-              disabled={loading}
-              title={step.note}
-              style={{
-                fontSize: '0.64rem',
-                fontWeight: 600,
-                padding: '0.22rem 0.5rem',
-                borderRadius: '4px',
-                border: '1px solid rgba(16,185,129,0.45)',
-                background: 'rgba(16,185,129,0.14)',
-                color: 'var(--green)',
-                cursor: 'pointer',
-              }}
-            >
-              ▶ {step.shortLabel}
-            </button>
-          ))}
-          <button
-            onClick={togglePepFailure}
-            style={{
-              fontSize: '0.65rem',
-              padding: '0.24rem 0.5rem',
-              borderRadius: '4px',
-              border: '1px solid var(--border)',
-              background: pepFailure ? 'rgba(239,68,68,0.2)' : 'transparent',
-              color: pepFailure ? 'var(--red)' : 'var(--text-2)',
-              cursor: 'pointer',
-            }}
-          >
-            {pepFailure ? 'PEP Failure: ON' : 'PEP Failure: OFF'}
-          </button>
-        </div>
+        <button
+          onClick={togglePepFailure}
+          style={{
+            fontSize: '0.65rem',
+            padding: '0.24rem 0.5rem',
+            borderRadius: '4px',
+            border: '1px solid var(--border)',
+            background: pepFailure ? 'rgba(239,68,68,0.2)' : 'transparent',
+            color: pepFailure ? 'var(--red)' : 'var(--text-2)',
+            cursor: 'pointer',
+          }}
+        >
+          {pepFailure ? 'PEP Failure: ON' : 'PEP Failure: OFF'}
+        </button>
       </div>
 
       {/* Quick Scenario Injection + Quick Prompts */}

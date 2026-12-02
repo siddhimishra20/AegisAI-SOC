@@ -4,6 +4,53 @@ import AgentLoopVisualizer from './components/AgentLoopVisualizer';
 import AgenticSOCPanel from './components/AgenticSOCPanel';
 import LiveLog from './components/LiveLog';
 
+const GUIDED_DEMOS = [
+  {
+    id: 'd1',
+    label: 'Demo 1 · Ambiguous Input',
+    sub: 'Sends "block it" → Triage asks follow-up',
+    color: '#60a5fa',
+    title: 'Demo 1: Requirement Understanding',
+    note: 'Sent "block it" with no target — Triage Agent asks which IP/node to investigate.',
+    scenario: null,
+    prompt: 'block it',
+    pepFailure: false,
+  },
+  {
+    id: 'd2',
+    label: 'Demo 2 · Port Scan + HITL',
+    sub: 'T1046 → 3 agents + RAG → Approve/Modify',
+    color: '#34d399',
+    title: 'Demo 2: Multi-Agent + RAG + HITL',
+    note: 'Injected Port Scan (10.0.1.10) — review RAG citations and click Approve or Downgrade.',
+    scenario: 'port_scan',
+    prompt: 'Investigate suspicious activity on 10.0.1.10 and contain if high risk',
+    pepFailure: false,
+  },
+  {
+    id: 'd3',
+    label: 'Demo 3 · Conflicting Signals',
+    sub: 'GNN 0.82 vs CNN 0.12 → HITL review',
+    color: '#fbbf24',
+    title: 'Demo 3: Conflicting ML Signals',
+    note: 'Injected conflicting GNN/CNN scores on victim-user (10.0.5.10) — refuses auto-block.',
+    scenario: 'conflicting_signal',
+    prompt: 'Check victim-user 10.0.5.10 for lateral movement',
+    pepFailure: false,
+  },
+  {
+    id: 'd4',
+    label: 'Demo 4 · Tool Failure Re-Plan',
+    sub: 'PEP 503 error → Approve to watch adapt',
+    color: '#f87171',
+    title: 'Demo 4: Tool Failure Adaptation',
+    note: 'PEP Failure is ON + Port Scan injected — click Approve to see automatic Watch fallback.',
+    scenario: 'port_scan',
+    prompt: 'Investigate 10.0.1.10 and block if critical',
+    pepFailure: true,
+  },
+];
+
 const NODE_LABELS = {
   '10.0.1.10': 'Attacker (.1.10)',
   '10.0.4.10': 'Critical (.4.10)',
@@ -89,6 +136,7 @@ export default function App() {
   const [logs, setLogs] = useState([]);
   const [wsStatus, setWsStatus] = useState('connecting');
   const [eventCount, setEventCount] = useState(0);
+  const [externalDemo, setExternalDemo] = useState(null);
   const wsRef = useRef(null);
 
   // Adjustable panel sizes in pixels (1:1 smooth dragging)
@@ -208,6 +256,31 @@ export default function App() {
         <Stat value={trustSummary} label="Node Trust Scores" color="var(--green)" />
       </div>
 
+      {/* Guided Demo Bar — Big, Intuitive Buttons */}
+      <div style={{ flexShrink: 0, display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.6rem' }}>
+        {GUIDED_DEMOS.map((d) => (
+          <button
+            key={d.id}
+            onClick={() => setExternalDemo({ ...d, nonce: Date.now() })}
+            style={{
+              textAlign: 'left',
+              padding: '0.55rem 0.75rem',
+              borderRadius: '8px',
+              border: `1px solid ${d.color}55`,
+              background: `${d.color}14`,
+              cursor: 'pointer',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.15rem',
+              transition: 'transform 0.1s, background 0.15s',
+            }}
+          >
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, color: d.color }}>▶ {d.label}</span>
+            <span style={{ fontSize: '0.66rem', color: 'var(--text-2)' }}>{d.sub}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Main Resizable Workspace */}
       <div ref={containerRef} style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
         {/* Left Column: Topology + OODA Visualizer (with vertical resize handle) */}
@@ -234,7 +307,7 @@ export default function App() {
 
         {/* Center Column: Multi-Agent Copilot */}
         <div style={{ flex: 1, minWidth: '300px', minHeight: 0, overflow: 'hidden' }}>
-          <AgenticSOCPanel onStateSync={syncState} />
+          <AgenticSOCPanel onStateSync={syncState} externalDemo={externalDemo} />
         </div>
 
         <ResizeHandle
