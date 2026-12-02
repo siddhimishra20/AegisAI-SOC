@@ -1,5 +1,7 @@
 # AegisAI-SOC — Multi-Agent Zero-Trust Security Operations Center
 
+**Live Demo:** https://aegisai-soc.onrender.com/
+
 **AegisAI-SOC** is an Agentic AI Zero-Trust Security Operations Center. It replaces static rule-based alerting with a **LangGraph multi-agent system** powered by **Groq (Llama 3.3 70B)**, **TF-IDF RAG** over MITRE ATT&CK and NIST Zero-Trust playbooks, **5 functional tools**, **dynamic planning & adaptation**, and **Human-in-the-Loop (HITL)** governance—running in a **standalone simulator** with no Docker required.
 
 ---

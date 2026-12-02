@@ -1,5 +1,7 @@
 # AegisAI-SOC: Multi-Agent Zero-Trust Security Operations Center
 **THA 3 – LLM: Design and Development of an Agentic AI Application**
+- **Live Deployment:** https://aegisai-soc.onrender.com/
+- **GitHub Repository:** https://github.com/siddhimishra20/AegisAI-SOC
 
 ---
 
