@@ -128,10 +128,15 @@ async def toggle_pep_failure(req: FailureToggleRequest):
 @app.post("/api/agent/chat")
 async def agent_chat(req: ChatRequest):
     session_id = req.session_id or str(uuid.uuid4())
+    prev = SESSIONS.get(session_id)
+    combined_input = req.message
+    if prev and prev.get("clarification_needed") and prev.get("user_input"):
+        combined_input = f"{prev['user_input']} (clarification: {req.message})"
+
     graph = get_soc_graph()
     initial_state: SOCAgentState = {
         "session_id": session_id,
-        "user_input": req.message,
+        "user_input": combined_input,
         "agent_trace": [],
     }
     result = graph.invoke(initial_state)
