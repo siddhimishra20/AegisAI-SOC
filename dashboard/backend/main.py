@@ -70,15 +70,15 @@ async def health():
 async def get_topology():
     return {
         "nodes": [
-            {"id": "attacker", "ip": "10.0.1.10", "zone": "external-untrusted", "role": "External Threat Actor"},
-            {"id": "pep-gateway", "ip": "10.0.2.1", "zone": "pep", "role": "Policy Enforcement Point (nftables)"},
-            {"id": "victim-critical", "ip": "10.0.4.10", "zone": "protected-critical", "role": "Critical DB & API"},
-            {"id": "victim-user", "ip": "10.0.5.10", "zone": "internal-user", "role": "Internal Workstation"},
+            {"id": "attacker", "ips": ["10.0.1.10"], "zones": ["untrusted"], "role": "External Threat Actor"},
+            {"id": "pep", "ips": ["10.0.2.1"], "zones": ["enforcement"], "role": "Policy Enforcement Point (nftables)"},
+            {"id": "victim-critical", "ips": ["10.0.4.10"], "zones": ["protected"], "role": "Critical DB & API"},
+            {"id": "victim-user", "ips": ["10.0.5.10"], "zones": ["protected"], "role": "Internal Workstation"},
         ],
         "links": [
-            {"source": "attacker", "target": "pep-gateway"},
-            {"source": "pep-gateway", "target": "victim-critical"},
-            {"source": "pep-gateway", "target": "victim-user"},
+            {"source": "attacker", "target": "pep"},
+            {"source": "pep", "target": "victim-critical"},
+            {"source": "pep", "target": "victim-user"},
             {"source": "victim-user", "target": "victim-critical"},
         ],
     }
