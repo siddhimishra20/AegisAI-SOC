@@ -2,7 +2,13 @@
 
 **Live Demo:** https://aegisai-soc.onrender.com/
 
-**AegisAI-SOC** is an Agentic AI Zero-Trust Security Operations Center. It replaces static rule-based alerting with a **LangGraph multi-agent system** powered by **Groq (Llama 3.3 70B)**, **TF-IDF RAG** over MITRE ATT&CK and NIST Zero-Trust playbooks, **5 functional tools**, **dynamic planning & adaptation**, and **Human-in-the-Loop (HITL)** governance—running in a **standalone simulator** with no Docker required.
+## Project Overview
+**AegisAI-SOC** is an Agentic AI Zero-Trust Security Operations Center designed to solve alert fatigue, ambiguous operator commands, and rigid rule-based containment in modern enterprise networks. Built with **LangGraph** and **Groq (Llama 3.3 70B)**, it goes beyond a conventional chatbot by combining:
+- **Requirement Understanding**: Detects incomplete or ambiguous requests (e.g., `"block it"`) and asks targeted follow-up questions while preserving context across turns.
+- **Retrieval-Augmented Generation (RAG)**: Grounds every investigation in a TF-IDF knowledge base of **MITRE ATT&CK** playbooks and **NIST SP 800-207 / 800-61** Zero-Trust policies with `[source#section]` citations.
+- **Multi-Agent Collaboration & Tool Calling**: Three specialized agents collaborate across 5 functional tools (`query_network_telemetry`, `rag_search_playbooks`, `calculate_composite_risk`, `pep_firewall_control`, `generate_incident_report`).
+- **Dynamic Planning & Failure Adaptation**: Tracks a 5-step execution plan, flags conflicting GNN vs. CNN ML signals, and automatically re-plans to a `watch` fallback + escalation report if the PEP firewall tool fails.
+- **Human-in-the-Loop (HITL) Governance**: Pauses before high-impact firewall actions (`block` / `unblock`) so analysts can **Approve**, **Downgrade to Watch**, or **Reject** with feedback.
 
 ---
 
